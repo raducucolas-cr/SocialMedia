@@ -1,0 +1,172 @@
+package Service;
+
+import Domain.EntityNotFoundException;
+import Domain.Prietenie;
+import Domain.ServiceException;
+import Domain.Tuple;
+import Domain.Utilizator;
+import Repository.Repository;
+
+import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
+
+/**
+ * Service pentru gestionarea utilizatorilor, prieteniilor și comunităților.
+ * Refactorizat complet în stil Java 8 cu Stream API și Optional.
+ */
+public class SocialNetworkService {
+    private final Repository<Long, Utilizator> userRepo;
+    private final Repository<Tuple<Long, Long>, Prietenie> friendshipRepo;
+
+    public SocialNetworkService(Repository<Long, Utilizator> userRepo, Repository<Tuple<Long, Long>, Prietenie> friendshipRepo) {
+        this.userRepo = userRepo;
+        this.friendshipRepo = friendshipRepo;
+        syncFriendships();
+    }
+
+    private <T> java.util.stream.Stream<T> getStream(Iterable<T> iterable) {
+        return StreamSupport.stream(iterable.spliterator(), false);
+    }
+
+    private void syncFriendships() {
+        getStream(friendshipRepo.findAll()).forEach(p -> {
+            Long id1 = p.getId().getE1();
+            Long id2 = p.getId().getE2();
+
+            userRepo.findOne(id1).ifPresent(u1 ->
+                    userRepo.findOne(id2).ifPresent(u2 -> {
+                        u1.addFriend(u2);
+                        u2.addFriend(u1);
+                    })
+            );
+        });
+    }
+
+    public Utilizator addUtilizator(Utilizator user) {
+        userRepo.save(user);
+        return user;
+    }
+
+    public Utilizator removeUtilizator(Long id) {
+        Utilizator toBeDeleted = userRepo.findOne(id)
+                .orElseThrow(() -> new EntityNotFoundException("Utilizatorul cu ID-ul " + id + " nu există!"));
+
+        getStream(friendshipRepo.findAll())
+                .filter(p -> p.getId().getE1().equals(id) || p.getId().getE2().equals(id))
+                .map(Prietenie::getId)
+                .collect(Collectors.toList())
+                .forEach(friendshipRepo::delete);
+
+        toBeDeleted.getFriends().forEach(friend -> friend.removeFriend(toBeDeleted));
+
+        return userRepo.delete(id).orElse(toBeDeleted);
+    }
+
+    public void addFriendship(Long id1, Long id2) {
+        if (Objects.equals(id1, id2)) {
+            throw new ServiceException("ID-urile utilizatorilor trebuie să fie diferite!");
+        }
+
+        Utilizator u1 = userRepo.findOne(id1)
+                .orElseThrow(() -> new EntityNotFoundException("Utilizatorul cu ID-ul " + id1 + " nu există!"));
+        Utilizator u2 = userRepo.findOne(id2)
+                .orElseThrow(() -> new EntityNotFoundException("Utilizatorul cu ID-ul " + id2 + " nu există!"));
+
+        if (u1.getFriends().contains(u2)) {
+            throw new ServiceException("Utilizatorii sunt deja prieteni!");
+        }
+
+        Prietenie p = new Prietenie(id1, id2);
+        friendshipRepo.save(p);
+
+        u1.addFriend(u2);
+        u2.addFriend(u1);
+    }
+
+    public void removeFriendship(Long id1, Long id2) {
+        if (Objects.equals(id1, id2)) {
+            throw new ServiceException("ID-urile utilizatorilor trebuie să fie diferite!");
+        }
+
+        Utilizator u1 = userRepo.findOne(id1)
+                .orElseThrow(() -> new EntityNotFoundException("Utilizatorul cu ID-ul " + id1 + " nu există!"));
+        Utilizator u2 = userRepo.findOne(id2)
+                .orElseThrow(() -> new EntityNotFoundException("Utilizatorul cu ID-ul " + id2 + " nu există!"));
+
+        Prietenie p = new Prietenie(id1, id2);
+        friendshipRepo.delete(p.getId())
+                .orElseThrow(() -> new EntityNotFoundException("Prietenia dintre utilizatorii " + id1 + " și " + id2 + " nu există!"));
+
+        u1.removeFriend(u2);
+        u2.removeFriend(u1);
+    }
+
+    public List<Utilizator> getAllUsers() {
+        return getStream(userRepo.findAll()).collect(Collectors.toList());
+    }
+
+    public List<Prietenie> getAllFriendships() {
+        return getStream(friendshipRepo.findAll()).collect(Collectors.toList());
+    }
+
+    public int getNumberOfCommunities() {
+        Set<Long> visited = new HashSet<>();
+        return (int) getAllUsers().stream()
+                .filter(u -> !visited.contains(u.getId()))
+                .peek(u -> dfs(u, visited, new ArrayList<>()))
+                .count();
+    }
+
+    public List<Utilizator> getMostSociableCommunity() {
+        Set<Long> visited = new HashSet<>();
+
+        return getAllUsers().stream()
+                .filter(u -> !visited.contains(u.getId()))
+                .map(u -> {
+                    List<Utilizator> community = new ArrayList<>();
+                    dfs(u, visited, community);
+                    return community;
+                })
+                .max(Comparator.comparingInt(this::calculateMaxPathInCommunity))
+                .orElse(Collections.emptyList());
+    }
+
+    private void dfs(Utilizator user, Set<Long> visited, List<Utilizator> community) {
+        visited.add(user.getId());
+        community.add(user);
+
+        user.getFriends().stream()
+                .filter(friend -> !visited.contains(friend.getId()))
+                .forEach(friend -> dfs(friend, visited, community));
+    }
+
+    private int calculateMaxPathInCommunity(List<Utilizator> community) {
+        return community.stream()
+                .mapToInt(this::bfsLongestPath)
+                .max()
+                .orElse(0);
+    }
+
+    private int bfsLongestPath(Utilizator start) {
+        Map<Long, Integer> dist = new HashMap<>();
+        Queue<Utilizator> q = new LinkedList<>();
+        dist.put(start.getId(), 0);
+        q.add(start);
+        int maxDist = 0;
+
+        while (!q.isEmpty()) {
+            Utilizator curr = q.poll();
+            int d = dist.get(curr.getId());
+            maxDist = Math.max(maxDist, d);
+
+            curr.getFriends().stream()
+                    .filter(neighbour -> !dist.containsKey(neighbour.getId()))
+                    .forEach(neighbour -> {
+                        dist.put(neighbour.getId(), d + 1);
+                        q.add(neighbour);
+                    });
+        }
+        return maxDist;
+    }
+}

@@ -1,0 +1,183 @@
+package Repository;
+
+import Domain.Prietenie;
+import Domain.Tuple;
+import Domain.Validator;
+
+import java.sql.*;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * JDBC Repository implementation for {@link Prietenie} entities backed by PostgreSQL.
+ */
+public class PrietenieDbRepository implements Repository<Tuple<Long, Long>, Prietenie> {
+    private final Validator<Prietenie> validator;
+    private final String url;
+    private final String user;
+    private final String password;
+
+    /**
+     * Constructs a new PrietenieDbRepository.
+     *
+     * @param validator the validator for friendship entities
+     * @param url       the database connection URL
+     * @param user      the database username
+     * @param password  the database password
+     */
+    public PrietenieDbRepository(Validator<Prietenie> validator, String url, String user, String password) {
+        this.validator = validator;
+        this.url = url;
+        this.user = user;
+        this.password = password;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @throws IllegalArgumentException if id is null
+     * @throws RepositoryException      if a database access error occurs
+     */
+    @Override
+    public Optional<Prietenie> findOne(Tuple<Long, Long> id) {
+        if (id == null) {
+            throw new IllegalArgumentException("Friendship ID must not be null.");
+        }
+        long id1 = Math.min(id.getE1(), id.getE2());
+        long id2 = Math.max(id.getE1(), id.getE2());
+        String sql = "SELECT id1, id2, friends_from FROM friendships WHERE id1 = ? AND id2 = ?";
+
+        try (Connection connection = DriverManager.getConnection(url, user, password);
+             PreparedStatement ps = connection.prepareStatement(sql)) {
+
+            ps.setLong(1, id1);
+            ps.setLong(2, id2);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    LocalDateTime friendsFrom = rs.getTimestamp("friends_from").toLocalDateTime();
+                    return Optional.of(new Prietenie(rs.getLong("id1"), rs.getLong("id2"), friendsFrom));
+                }
+            }
+        } catch (SQLException e) {
+            throw new RepositoryException("Database error while finding friendship: " + e.getMessage(), e);
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @throws RepositoryException if a database access error occurs
+     */
+    @Override
+    public Iterable<Prietenie> findAll() {
+        List<Prietenie> friendships = new ArrayList<>();
+        String sql = "SELECT id1, id2, friends_from FROM friendships";
+
+        try (Connection connection = DriverManager.getConnection(url, user, password);
+             PreparedStatement ps = connection.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                LocalDateTime friendsFrom = rs.getTimestamp("friends_from").toLocalDateTime();
+                friendships.add(new Prietenie(rs.getLong("id1"), rs.getLong("id2"), friendsFrom));
+            }
+        } catch (SQLException e) {
+            throw new RepositoryException("Database error while retrieving friendships: " + e.getMessage(), e);
+        }
+        return friendships;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @throws IllegalArgumentException if entity is null
+     * @throws RepositoryException      if a database access error occurs or constraint is violated
+     */
+    @Override
+    public Optional<Prietenie> save(Prietenie entity) {
+        if (entity == null) {
+            throw new IllegalArgumentException("Friendship entity must not be null.");
+        }
+        validator.validate(entity);
+        String sql = "INSERT INTO friendships (id1, id2, friends_from) VALUES (?, ?, ?)";
+
+        try (Connection connection = DriverManager.getConnection(url, user, password);
+             PreparedStatement ps = connection.prepareStatement(sql)) {
+
+            ps.setLong(1, entity.getId().getE1());
+            ps.setLong(2, entity.getId().getE2());
+            ps.setTimestamp(3, Timestamp.valueOf(entity.getDate()));
+
+            int affectedRows = ps.executeUpdate();
+            return affectedRows > 0 ? Optional.empty() : Optional.of(entity);
+
+        } catch (SQLException e) {
+            throw new RepositoryException("Database constraint or connection error while saving friendship: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @throws IllegalArgumentException if id is null
+     * @throws RepositoryException      if a database access error occurs
+     */
+    @Override
+    public Optional<Prietenie> delete(Tuple<Long, Long> id) {
+        if (id == null) {
+            throw new IllegalArgumentException("Friendship ID must not be null.");
+        }
+        Optional<Prietenie> existing = findOne(id);
+        if (existing.isEmpty()) {
+            return Optional.empty();
+        }
+
+        long id1 = Math.min(id.getE1(), id.getE2());
+        long id2 = Math.max(id.getE1(), id.getE2());
+        String sql = "DELETE FROM friendships WHERE id1 = ? AND id2 = ?";
+
+        try (Connection connection = DriverManager.getConnection(url, user, password);
+             PreparedStatement ps = connection.prepareStatement(sql)) {
+
+            ps.setLong(1, id1);
+            ps.setLong(2, id2);
+            int affectedRows = ps.executeUpdate();
+            return affectedRows > 0 ? existing : Optional.empty();
+
+        } catch (SQLException e) {
+            throw new RepositoryException("Database error while deleting friendship: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @throws IllegalArgumentException if entity is null
+     * @throws RepositoryException      if a database access error occurs
+     */
+    @Override
+    public Optional<Prietenie> update(Prietenie entity) {
+        if (entity == null || entity.getId() == null) {
+            throw new IllegalArgumentException("Friendship entity and ID must not be null.");
+        }
+        validator.validate(entity);
+        String sql = "UPDATE friendships SET friends_from = ? WHERE id1 = ? AND id2 = ?";
+
+        try (Connection connection = DriverManager.getConnection(url, user, password);
+             PreparedStatement ps = connection.prepareStatement(sql)) {
+
+            ps.setTimestamp(1, Timestamp.valueOf(entity.getDate()));
+            ps.setLong(2, entity.getId().getE1());
+            ps.setLong(3, entity.getId().getE2());
+
+            int affectedRows = ps.executeUpdate();
+            return affectedRows > 0 ? Optional.empty() : Optional.of(entity);
+
+        } catch (SQLException e) {
+            throw new RepositoryException("Database error while updating friendship: " + e.getMessage(), e);
+        }
+    }
+}
