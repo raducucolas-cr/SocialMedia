@@ -9,7 +9,9 @@ import Repository.Repository;
 
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
+import java.time.LocalDateTime;
 
 /**
  * Service pentru gestionarea utilizatorilor, prieteniilor și comunităților.
@@ -25,7 +27,7 @@ public class SocialNetworkService {
         syncFriendships();
     }
 
-    private <T> java.util.stream.Stream<T> getStream(Iterable<T> iterable) {
+    private <T> Stream<T> getStream(Iterable<T> iterable) {
         return StreamSupport.stream(iterable.spliterator(), false);
     }
 
@@ -46,6 +48,17 @@ public class SocialNetworkService {
     public Utilizator addUtilizator(Utilizator user) {
         userRepo.save(user);
         return user;
+    }
+
+    public Utilizator updateUtilizator(Long id, String newFirstName, String newLastName) {
+        userRepo.findOne(id)
+                .orElseThrow(() -> new EntityNotFoundException("Utilizatorul cu ID-ul " + id + " nu există!"));
+
+        Utilizator updatedUser = new Utilizator(newFirstName, newLastName);
+        updatedUser.setId(id);
+
+        userRepo.update(updatedUser);
+        return updatedUser;
     }
 
     public Utilizator removeUtilizator(Long id) {
@@ -73,11 +86,11 @@ public class SocialNetworkService {
         Utilizator u2 = userRepo.findOne(id2)
                 .orElseThrow(() -> new EntityNotFoundException("Utilizatorul cu ID-ul " + id2 + " nu există!"));
 
-        if (u1.getFriends().contains(u2)) {
+        Prietenie p = new Prietenie(id1, id2);
+        if (friendshipRepo.findOne(p.getId()).isPresent()) {
             throw new ServiceException("Utilizatorii sunt deja prieteni!");
         }
 
-        Prietenie p = new Prietenie(id1, id2);
         friendshipRepo.save(p);
 
         u1.addFriend(u2);
@@ -110,6 +123,25 @@ public class SocialNetworkService {
         return getStream(friendshipRepo.findAll()).collect(Collectors.toList());
     }
 
+    public List<Utilizator> getFriendsOf(Long userId) {
+        userRepo.findOne(userId)
+                .orElseThrow(() -> new EntityNotFoundException("Utilizatorul cu ID-ul " + userId + " nu există!"));
+
+        return getStream(friendshipRepo.findAll())
+                .filter(p -> p.getId().getE1().equals(userId) || p.getId().getE2().equals(userId))
+                .map(p -> p.getId().getE1().equals(userId) ? p.getId().getE2() : p.getId().getE1())
+                .map(userRepo::findOne)
+                .filter(Optional::isPresent)
+                .map(Optional::get)
+                .collect(Collectors.toList());
+    }
+
+    public List<Utilizator> getUsersWithoutFriends() {
+        return getStream(userRepo.findAll())
+                .filter(u -> getFriendsOf(u.getId()).isEmpty())
+                .collect(Collectors.toList());
+    }
+
     public int getNumberOfCommunities() {
         Set<Long> visited = new HashSet<>();
         return (int) getAllUsers().stream()
@@ -136,7 +168,7 @@ public class SocialNetworkService {
         visited.add(user.getId());
         community.add(user);
 
-        user.getFriends().stream()
+        getFriendsOf(user.getId()).stream()
                 .filter(friend -> !visited.contains(friend.getId()))
                 .forEach(friend -> dfs(friend, visited, community));
     }
@@ -160,7 +192,7 @@ public class SocialNetworkService {
             int d = dist.get(curr.getId());
             maxDist = Math.max(maxDist, d);
 
-            curr.getFriends().stream()
+            getFriendsOf(curr.getId()).stream()
                     .filter(neighbour -> !dist.containsKey(neighbour.getId()))
                     .forEach(neighbour -> {
                         dist.put(neighbour.getId(), d + 1);
@@ -169,4 +201,5 @@ public class SocialNetworkService {
         }
         return maxDist;
     }
+
 }

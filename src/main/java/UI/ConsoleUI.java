@@ -1,13 +1,10 @@
 package UI;
 
 import Domain.EntityNotFoundException;
-import Domain.Prietenie;
 import Domain.ServiceException;
 import Domain.Utilizator;
 import Domain.ValidationException;
-import Repository.UserCriteria;
 import Repository.RepositoryException;
-import Repository.UserCriteria;
 import Service.SocialNetworkService;
 
 import java.util.List;
@@ -65,6 +62,9 @@ public class ConsoleUI {
                     case "10":
                         uiPrintUsersWithoutFriends();
                         break;
+                    case "11":
+                        uiUpdateUtilizator();
+                        break;
                     case "0":
                         running = false;
                         System.out.println("La revedere!");
@@ -95,27 +95,37 @@ public class ConsoleUI {
         System.out.println("2. Sterge utilizator");
         System.out.println("3. Adauga prieten");
         System.out.println("4. Sterge prieten");
-        System.out.println("5. Afiaeaza numarul de comunitati");
+        System.out.println("5. Afiseaza numarul de comunitati");
         System.out.println("6. Afiseaza cea mai sociabila comunitate");
         System.out.println("7. Afiseaza toti utilizatorii");
         System.out.println("8. Afiseaza prietenii unui utilizator");
         System.out.println("9. Afiseaza toate prieteniile");
-        System.out.println("10. Afiseaza utilizatorii fara prieteni ");
+        System.out.println("10. Afiseaza utilizatorii fara prieteni");
+        System.out.println("11. Actualizeaza utilizator");
         System.out.println("0. Iesire");
     }
 
     private void uiAddUtilizator() {
-//        System.out.print("ID Utilizator: ");
-//        Long id = Long.parseLong(scanner.nextLine().trim());
         System.out.print("Prenume: ");
         String firstName = scanner.nextLine().trim();
         System.out.print("Nume: ");
         String lastName = scanner.nextLine().trim();
 
         Utilizator user = new Utilizator(firstName, lastName);
-       // user.setId(id);
-        Utilizator saved=service.addUtilizator(user);
-        System.out.println("Utilizator adaugat cu succes!"+saved.getId());
+        Utilizator saved = service.addUtilizator(user);
+        System.out.println("Utilizator adaugat cu succes! ID: " + saved.getId());
+    }
+
+    private void uiUpdateUtilizator() {
+        System.out.print("ID Utilizator de modificat: ");
+        Long id = Long.parseLong(scanner.nextLine().trim());
+        System.out.print("Prenume nou: ");
+        String firstName = scanner.nextLine().trim();
+        System.out.print("Nume nou: ");
+        String lastName = scanner.nextLine().trim();
+
+        Utilizator updated = service.updateUtilizator(id, firstName, lastName);
+        System.out.println("Utilizatorul cu ID-ul " + updated.getId() + " a fost actualizat cu succes!");
     }
 
     private void uiRemoveUtilizator() {
@@ -164,35 +174,27 @@ public class ConsoleUI {
 
     private void uiPrintAllUsers() {
         System.out.println("\n Lista utilizatorilor ");
-        // Apel direct cu .stream() exact ca în slide-uri
         service.getAllUsers().stream()
                 .forEach(System.out::println);
     }
 
     private void uiPrintFriendsOfUser() {
-        System.out.print("ID Utilizator: ");
+        System.out.print("ID utilizator: ");
         Long id = Long.parseLong(scanner.nextLine().trim());
 
-        System.out.println("\n Lista de prieteni ai utilizatorului " + id + " ");
+        List<Utilizator> friends = service.getFriendsOf(id);
 
-        service.getAllUsers().stream()
-                .filter(u -> u.getId().equals(id))
-                .findFirst()
-                .ifPresentOrElse(
-                        u -> {
-                            if (u.getFriends().isEmpty()) {
-                                System.out.println("Utilizatorul nu are niciun prieten.");
-                            } else {
-                                u.getFriends().forEach(friend ->
-                                        System.out.println("ID: " + friend.getId() + " | Nume: " + friend.getFirstName() + " " + friend.getLastName()));
-                            }
-                        },
-                        () -> { throw new EntityNotFoundException("Utilizatorul cu ID-ul " + id + " nu exista!"); }
-                );
+        System.out.println("\n Lista de prieteni ai utilizatorului " + id + " ");
+        if (friends.isEmpty()) {
+            System.out.println("Utilizatorul nu are niciun prieten.");
+        } else {
+            friends.forEach(friend ->
+                    System.out.println("ID: " + friend.getId() + " | Nume: " + friend.getFirstName() + " " + friend.getLastName()));
+        }
     }
 
     private void uiPrintAllFriendships() {
-        System.out.println("\n Lista Tuturor Prieteniilor ");
+        System.out.println("\n Lista tuturor prieteniilor ");
         service.getAllFriendships().stream()
                 .map(p -> "Prietenie: User1 ID = " + p.getId().getE1() + " | User2 ID = " + p.getId().getE2())
                 .forEach(System.out::println);
@@ -200,8 +202,12 @@ public class ConsoleUI {
 
     private void uiPrintUsersWithoutFriends() {
         System.out.println("\n Utilizatori fara prieteni ");
-        service.getAllUsers().stream()
-                .filter(UserCriteria.faraPrieteni())
-                .forEach(System.out::println);
+        List<Utilizator> usersWithoutFriends = service.getUsersWithoutFriends();
+
+        if (usersWithoutFriends.isEmpty()) {
+            System.out.println("Toti utilizatorii au cel putin un prieten.");
+        } else {
+            usersWithoutFriends.forEach(System.out::println);
+        }
     }
 }

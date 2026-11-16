@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="DataSourcePerFileMappings">
+    <file url="file://$PROJECT_DIR$/src/main/java/Repository/PrietenieDbRepository.java" value="c78740b3-6457-4804-af20-4a1f01c06bac" />
+    <file url="file://$PROJECT_DIR$/src/main/java/Repository/UtilizatorDbRepository.java" value="c78740b3-6457-4804-af20-4a1f01c06bac" />
+  </component>
+</project>

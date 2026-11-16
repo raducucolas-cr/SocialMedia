@@ -73,7 +73,7 @@ public class UtilizatorDbRepository implements Repository<Long, Utilizator> {
     @Override
     public Iterable<Utilizator> findAll() {
         List<Utilizator> users = new ArrayList<>();
-        String sql = "SELECT id, first_name, last_name FROM users";
+        String sql = "SELECT id, first_name, last_name FROM users ORDER BY id ASC";
 
         try (Connection connection = DriverManager.getConnection(url, user, password);
              PreparedStatement ps = connection.prepareStatement(sql);
