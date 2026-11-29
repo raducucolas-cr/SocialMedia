@@ -6,23 +6,35 @@ import Domain.Utilizator;
 import Domain.ValidationException;
 import Repository.RepositoryException;
 import Service.SocialNetworkService;
+import util.paging.Page;
 
 import java.util.List;
 import java.util.Scanner;
 
 /**
- * Interfața cu utilizatorul în consolă refactorizată în stil Java 8.
- * Folosește Stream API direct pe listele returnate din Service, expresii Lambda și referințe la metode.
+ * Console user interface for the Social Network application.
+ * Supports paginated display of users and user friendships.
  */
 public class ConsoleUI {
     private final SocialNetworkService service;
     private final Scanner scanner;
+    private final int pageSize;
 
-    public ConsoleUI(SocialNetworkService service) {
+    /**
+     * Constructs a new ConsoleUI with a configured page size for paginated views.
+     *
+     * @param service  the social network service
+     * @param pageSize the number of elements displayed per page
+     */
+    public ConsoleUI(SocialNetworkService service, int pageSize) {
         this.service = service;
         this.scanner = new Scanner(System.in);
+        this.pageSize = pageSize;
     }
 
+    /**
+     * Starts the main interactive console loop.
+     */
     public void start() {
         boolean running = true;
         while (running) {
@@ -51,10 +63,10 @@ public class ConsoleUI {
                         uiPrintMostSociableCommunity();
                         break;
                     case "7":
-                        uiPrintAllUsers();
+                        uiPrintAllUsersPaginated();
                         break;
                     case "8":
-                        uiPrintFriendsOfUser();
+                        uiPrintFriendsOfUserPaginated();
                         break;
                     case "9":
                         uiPrintAllFriendships();
@@ -81,9 +93,11 @@ public class ConsoleUI {
             } catch (RepositoryException e) {
                 System.err.println("[Eroare repozitoriu]: " + e.getMessage());
             } catch (NumberFormatException e) {
-                System.err.println("[Eroare format]: Va rugam să introduceti un numar valid!");
+                System.err.println("[Eroare format]: Va rugam sa introduceti un numar valid!");
+            } catch (IllegalArgumentException e) {
+                System.err.println("[Eroare argument]: " + e.getMessage());
             } catch (Exception e) {
-                System.err.println("[Eroare neașteptata]: " + e.getMessage());
+                System.err.println("[Eroare neasteptata]: " + e.getMessage());
             }
             System.out.println();
         }
@@ -97,8 +111,8 @@ public class ConsoleUI {
         System.out.println("4. Sterge prieten");
         System.out.println("5. Afiseaza numarul de comunitati");
         System.out.println("6. Afiseaza cea mai sociabila comunitate");
-        System.out.println("7. Afiseaza toti utilizatorii");
-        System.out.println("8. Afiseaza prietenii unui utilizator");
+        System.out.println("7. Afiseaza toti utilizatorii (paginat)");
+        System.out.println("8. Afiseaza prietenii unui utilizator (paginat)");
         System.out.println("9. Afiseaza toate prieteniile");
         System.out.println("10. Afiseaza utilizatorii fara prieteni");
         System.out.println("11. Actualizeaza utilizator");
@@ -172,31 +186,100 @@ public class ConsoleUI {
         }
     }
 
-    private void uiPrintAllUsers() {
-        System.out.println("\n Lista utilizatorilor ");
-        service.getAllUsers().stream()
-                .forEach(System.out::println);
+    /**
+     * Displays all users using interactive pagination (next / previous / quit).
+     */
+    private void uiPrintAllUsersPaginated() {
+        int pageNumber = 0;
+        while (true) {
+            Page<Utilizator> page = service.getUsersOnPage(pageNumber, pageSize);
+            int totalElements = page.getTotalNumberOfElements();
+            int totalPages = (totalElements + pageSize - 1) / pageSize;
+
+            if (totalPages == 0) {
+                System.out.println("Pagina 0 din 0 (nu exista utilizatori inregistrati).");
+                return;
+            }
+
+            System.out.println("\n=== Pagina " + (pageNumber + 1) + " din " + totalPages + " ===");
+            page.getElementsOnPage().forEach(u -> System.out.println("  " + u));
+
+            System.out.print("[n]ext, [p]revious, [q]uit: ");
+            String cmd = scanner.nextLine().trim().toLowerCase();
+            switch (cmd) {
+                case "n" -> {
+                    if (pageNumber >= totalPages - 1) {
+                        System.out.println("Nu mai exista pagini in fata!");
+                    } else {
+                        pageNumber++;
+                    }
+                }
+                case "p" -> {
+                    if (pageNumber == 0) {
+                        System.out.println("Nu mai exista pagini in spate!");
+                    } else {
+                        pageNumber--;
+                    }
+                }
+                case "q" -> {
+                    return;
+                }
+                default -> System.out.println("Comanda necunoscuta!");
+            }
+        }
     }
 
-    private void uiPrintFriendsOfUser() {
+    /**
+     * Displays the friends of a specific user using interactive pagination.
+     */
+    private void uiPrintFriendsOfUserPaginated() {
         System.out.print("ID utilizator: ");
         Long id = Long.parseLong(scanner.nextLine().trim());
 
-        List<Utilizator> friends = service.getFriendsOf(id);
+        int pageNumber = 0;
+        while (true) {
+            Page<Utilizator> page = service.getFriendsOnPage(id, pageNumber, pageSize);
+            int totalElements = page.getTotalNumberOfElements();
+            int totalPages = (totalElements + pageSize - 1) / pageSize;
 
-        System.out.println("\n Lista de prieteni ai utilizatorului " + id + " ");
-        if (friends.isEmpty()) {
-            System.out.println("Utilizatorul nu are niciun prieten.");
-        } else {
-            friends.forEach(friend ->
-                    System.out.println("ID: " + friend.getId() + " | Nume: " + friend.getFirstName() + " " + friend.getLastName()));
+            if (totalPages == 0) {
+                System.out.println("Utilizatorul nu are niciun prieten (Pagina 0 din 0).");
+                return;
+            }
+
+            System.out.println("\n=== Prietenii utilizatorului " + id + " | Pagina " + (pageNumber + 1) + " din " + totalPages + " ===");
+            page.getElementsOnPage().forEach(friend ->
+                    System.out.println("  ID: " + friend.getId() + " | Nume: " + friend.getFirstName() + " " + friend.getLastName()));
+
+            System.out.print("[n]ext, [p]revious, [q]uit: ");
+            String cmd = scanner.nextLine().trim().toLowerCase();
+            switch (cmd) {
+                case "n" -> {
+                    if (pageNumber >= totalPages - 1) {
+                        System.out.println("Nu mai exista pagini in fata!");
+                    } else {
+                        pageNumber++;
+                    }
+                }
+                case "p" -> {
+                    if (pageNumber == 0) {
+                        System.out.println("Nu mai exista pagini in spate!");
+                    } else {
+                        pageNumber--;
+                    }
+                }
+                case "q" -> {
+                    return;
+                }
+                default -> System.out.println("Comanda necunoscuta!");
+            }
         }
     }
 
     private void uiPrintAllFriendships() {
         System.out.println("\n Lista tuturor prieteniilor ");
         service.getAllFriendships().stream()
-                .map(p -> "Prietenie: User1 ID = " + p.getId().getE1() + " | User2 ID = " + p.getId().getE2())
+                .map(p -> "Prietenie: User1 ID = " + p.getId().getE1() + " | User2 ID = " + p.getId().getE2() + " | Din: " + p.getDate())
                 .forEach(System.out::println);
     }
 

@@ -6,7 +6,11 @@ import Domain.ServiceException;
 import Domain.Tuple;
 import Domain.Utilizator;
 import Repository.Repository;
-
+import util.paging.Page;
+import util.paging.Pageable;
+import Repository.PrietenieDbRepository;
+import Repository.PagingRepository;
+import util.paging.Pageable;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -201,5 +205,46 @@ public class SocialNetworkService {
         }
         return maxDist;
     }
+    /**
+     * Retrieves a paginated list of users.
+     *
+     * @param pageNumber zero-based page index
+     * @param pageSize   number of users per page
+     * @return a Page of Utilizator entities
+     * @throws IllegalArgumentException if pageNumber is negative or pageSize is not positive
+     * @throws ServiceException         if the configured repository does not support pagination
+     */
+    public Page<Utilizator> getUsersOnPage(int pageNumber, int pageSize) {
+        if (pageNumber < 0 || pageSize <= 0) {
+            throw new IllegalArgumentException("Page number must be >= 0 and page size must be > 0!");
+        }
+        if (!(userRepo instanceof PagingRepository<Long, Utilizator> pagingUserRepo)) {
+            throw new ServiceException("Paginarea este suportata doar pentru repository.type=DATABASE!");
+        }
+        return pagingUserRepo.findAllOnPage(new Pageable(pageNumber, pageSize));
+    }
 
+    /**
+     * Retrieves a paginated list of friends for a specific user.
+     *
+     * @param userId     ID of the user whose friends are retrieved
+     * @param pageNumber zero-based page index
+     * @param pageSize   number of friends per page
+     * @return a Page of Utilizator friends
+     * @throws IllegalArgumentException if pageNumber is negative or pageSize is not positive
+     * @throws EntityNotFoundException  if no user exists with the given ID
+     * @throws ServiceException         if the configured friendship repository does not support pagination
+     */
+    public Page<Utilizator> getFriendsOnPage(Long userId, int pageNumber, int pageSize) {
+        if (pageNumber < 0 || pageSize <= 0) {
+            throw new IllegalArgumentException("Page number must be >= 0 and page size must be > 0!");
+        }
+        userRepo.findOne(userId)
+                .orElseThrow(() -> new EntityNotFoundException("Utilizatorul cu ID-ul " + userId + " nu există!"));
+
+        if (!(friendshipRepo instanceof PrietenieDbRepository dbFriendshipRepo)) {
+            throw new ServiceException("Paginarea prietenilor este suportata doar pentru repository.type=DATABASE!");
+        }
+        return dbFriendshipRepo.findFriendsOnPage(userId, new Pageable(pageNumber, pageSize));
+    }
 }

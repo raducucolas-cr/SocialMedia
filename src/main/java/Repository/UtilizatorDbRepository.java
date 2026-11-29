@@ -2,6 +2,8 @@ package Repository;
 
 import Domain.Utilizator;
 import Domain.Validator;
+import util.paging.Page;
+import util.paging.Pageable;
 
 import java.sql.*;
 import java.util.ArrayList;
@@ -11,7 +13,7 @@ import java.util.Optional;
 /**
  * JDBC Repository implementation for {@link Utilizator} entities backed by PostgreSQL.
  */
-public class UtilizatorDbRepository implements Repository<Long, Utilizator> {
+public class UtilizatorDbRepository implements PagingRepository<Long, Utilizator> {
     private final Validator<Utilizator> validator;
     private final String url;
     private final String user;
@@ -185,6 +187,75 @@ public class UtilizatorDbRepository implements Repository<Long, Utilizator> {
 
         } catch (SQLException e) {
             throw new RepositoryException("Database error while updating user: " + e.getMessage(), e);
+        }
+
+    }
+
+    /**
+     * Counts the total number of users in the database using an existing connection.
+     *
+     * @param connection active JDBC connection
+     * @return total number of users
+     * @throws SQLException if a database access error occurs
+     */
+    private int count(Connection connection) throws SQLException {
+        String sql = "SELECT COUNT(*) AS count FROM users";
+        try (PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()) {
+            if (resultSet.next()) {
+                return resultSet.getInt("count");
+            }
+            return 0;
+        }
+    }
+
+    /**
+     * Fetches a single page of users ordered by ID.
+     *
+     * @param connection active JDBC connection
+     * @param pageable   pagination parameters
+     * @return list of users on the requested page
+     * @throws SQLException if a database access error occurs
+     */
+    private List<Utilizator> findAllOnPage(Connection connection, Pageable pageable) throws SQLException {
+        List<Utilizator> usersOnPage = new ArrayList<>();
+        String sql = "SELECT id, first_name, last_name FROM users ORDER BY id LIMIT ? OFFSET ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, pageable.getPageSize());
+            statement.setInt(2, pageable.getPageNumber() * pageable.getPageSize());
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    Utilizator u = new Utilizator(
+                            resultSet.getString("first_name"),
+                            resultSet.getString("last_name")
+                    );
+                    u.setId(resultSet.getLong("id"));
+                    usersOnPage.add(u);
+                }
+            }
+        }
+        return usersOnPage;
+    }
+
+    /**
+     * Retrieves a paginated slice of users from the database.
+     *
+     * @param pageable pagination parameters (zero-based page number and page size)
+     * @return a Page of Utilizator entities
+     */
+    @Override
+    public Page<Utilizator> findAllOnPage(Pageable pageable) {
+        if (pageable == null || pageable.getPageNumber() < 0 || pageable.getPageSize() <= 0) {
+            throw new IllegalArgumentException("Invalid pagination parameters!");
+        }
+        try (Connection connection = DriverManager.getConnection(url, user, password)) {
+            int totalUsers = count(connection);
+            List<Utilizator> usersOnPage = totalUsers > 0
+                    ? findAllOnPage(connection, pageable)
+                    : new ArrayList<>();
+            return new Page<>(usersOnPage, totalUsers);
+        } catch (SQLException e) {
+            throw new RepositoryException("Error while loading paginated users: " + e.getMessage(), e);
         }
     }
 }
