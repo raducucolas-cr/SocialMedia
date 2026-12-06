@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<HBox spacing="18.0" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="UI.MainController">
+    <padding>
+        <Insets bottom="16.0" left="16.0" right="16.0" top="16.0"/>
+    </padding>
+
+    <!-- LEFT PANEL: PAGINATED USERS + CRUD -->
+    <VBox spacing="10.0" prefWidth="380.0">
+        <Label style="-fx-font-size: 16px; -fx-font-weight: bold;" text="Users (Select Current User)"/>
+
+        <TableView fx:id="usersTable" prefHeight="340.0">
+            <columns>
+                <TableColumn fx:id="userIdColumn" prefWidth="60.0" text="ID"/>
+                <TableColumn fx:id="userFirstNameColumn" prefWidth="155.0" text="First Name"/>
+                <TableColumn fx:id="userLastNameColumn" prefWidth="155.0" text="Last Name"/>
+            </columns>
+        </TableView>
+
+        <HBox alignment="CENTER" spacing="12.0">
+            <Button fx:id="prevUsersButton" onAction="#handlePrevUsersPage" text="&lt; Previous"/>
+            <Label fx:id="usersPageLabel" text="Pagina 1 din 1"/>
+            <Button fx:id="nextUsersButton" onAction="#handleNextUsersPage" text="Next &gt;"/>
+        </HBox>
+
+        <HBox alignment="CENTER" spacing="10.0">
+            <Button onAction="#handleAddUser" text="Add User"/>
+            <Button onAction="#handleEditUser" text="Edit User"/>
+            <Button onAction="#handleDeleteUser" text="Delete User"/>
+        </HBox>
+    </VBox>
+
+    <Separator orientation="VERTICAL"/>
+
+    <!-- RIGHT PANEL: FRIENDS (PAGINATED) + FRIEND REQUESTS -->
+    <VBox spacing="10.0" prefWidth="520.0">
+        <Label fx:id="selectedUserLabel" style="-fx-font-size: 15px; -fx-font-weight: bold;"
+               text="Selected User: None"/>
+
+        <!-- FRIENDS SECTION -->
+        <Label style="-fx-font-weight: bold;" text="Friends (Paginated)"/>
+        <TableView fx:id="friendsTable" prefHeight="150.0">
+            <columns>
+                <TableColumn fx:id="friendIdColumn" prefWidth="70.0" text="ID"/>
+                <TableColumn fx:id="friendFirstNameColumn" prefWidth="210.0" text="First Name"/>
+                <TableColumn fx:id="friendLastNameColumn" prefWidth="210.0" text="Last Name"/>
+            </columns>
+        </TableView>
+
+        <HBox alignment="CENTER" spacing="12.0">
+            <Button fx:id="prevFriendsButton" onAction="#handlePrevFriendsPage" text="&lt; Previous"/>
+            <Label fx:id="friendsPageLabel" text="Pagina 1 din 1"/>
+            <Button fx:id="nextFriendsButton" onAction="#handleNextFriendsPage" text="Next &gt;"/>
+        </HBox>
+
+        <Separator/>
+
+        <!-- SEND FRIEND REQUEST -->
+        <Label style="-fx-font-weight: bold;" text="Send Friend Request"/>
+        <HBox alignment="CENTER_LEFT" spacing="10.0">
+            <ComboBox fx:id="targetUserComboBox" prefWidth="280.0" promptText="Choose recipient user..."/>
+            <Button onAction="#handleSendRequest" text="Send Invitation"/>
+        </HBox>
+
+        <Separator/>
+
+        <!-- RECEIVED FRIEND REQUESTS -->
+        <Label style="-fx-font-weight: bold;" text="Received Friend Requests"/>
+        <TableView fx:id="requestsTable" prefHeight="165.0">
+            <columns>
+                <TableColumn fx:id="reqIdColumn" prefWidth="50.0" text="ID"/>
+                <TableColumn fx:id="reqFromColumn" prefWidth="160.0" text="From"/>
+                <TableColumn fx:id="reqStatusColumn" prefWidth="110.0" text="Status"/>
+                <TableColumn fx:id="reqDateColumn" prefWidth="180.0" text="Date"/>
+            </columns>
+        </TableView>
+
+        <HBox alignment="CENTER_RIGHT" spacing="10.0">
+            <Button onAction="#handleApproveRequest" text="Accept Request"/>
+            <Button onAction="#handleRejectRequest" text="Reject Request"/>
+        </HBox>
+    </VBox>
+</HBox>

@@ -76,4 +76,22 @@ public class RepositoryFactory {
 
         return map.get(type).get();
     }
+    /**
+     * Creates the friend request repository configured in config.properties.
+     *
+     * @return configured friend request repository
+     */
+    public static Repository<Long, Domain.CererePrietenie> createFriendRequestRepository() {
+        Properties props = loadProperties();
+        RepositoryType type = RepositoryType.valueOf(props.getProperty("repository.type", "IN_MEMORY").toUpperCase());
+
+        if (type == RepositoryType.DATABASE) {
+            return new CererePrietenieDbRepository(
+                    props.getProperty("db.url"),
+                    props.getProperty("db.user"),
+                    props.getProperty("db.password")
+            );
+        }
+        return new InMemoryRepository<>(entity -> {});
+    }
 }

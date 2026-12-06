@@ -36,8 +36,9 @@ public class Main {
 
             Repository<Long, Utilizator> userRepo = RepositoryFactory.createUserRepository(userValidator);
             Repository<Tuple<Long, Long>, Prietenie> friendshipRepo = RepositoryFactory.createFriendshipRepository(friendshipValidator);
+            Repository<Long, Domain.CererePrietenie> friendRequestRepo = RepositoryFactory.createFriendRequestRepository();
 
-            SocialNetworkService service = new SocialNetworkService(userRepo, friendshipRepo);
+            SocialNetworkService service = new SocialNetworkService(userRepo, friendshipRepo, friendRequestRepo);
             ConsoleUI ui = new ConsoleUI(service, pageSize);
             ui.start();
 
